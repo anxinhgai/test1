@@ -1,0 +1,34 @@
+name: Build iOS IPA
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Install CocoaPods and build iOS app
+        run: |
+          sudo gem install cocoapods --no-document
+          cd ios/App
+          pod install
+          cd ../..
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          /usr/bin/zip -qry Lingua-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lingua-unsigned-ipa
+          path: Lingua-unsigned.ipa
+          retention-days: 30
